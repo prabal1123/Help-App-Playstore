@@ -179,6 +179,8 @@ function logErr(
 
 // ─── Tracking mutex ──────────────────────────────────────────────────────────
 
+let trackingStartedAt = 0;
+
 let trackingMutex: Promise<void> =
   Promise.resolve();
 
@@ -595,6 +597,8 @@ async function _startLocationUpdates(
         LOCATION_TASK,
         TRACKING_OPTIONS,
       );
+
+    trackingStartedAt = Date.now();
 
     const actuallyStarted =
       await Location
@@ -1146,9 +1150,9 @@ export const ensureTrackingHealthy =
       }
 
       if (
-        !lastCallbackTimestamp ||
-        callbackStaleness >
-          STALE_THRESHOLD_MS
+        (Number.isFinite(callbackStaleness)
+          ? callbackStaleness
+          : Date.now() - trackingStartedAt) > STALE_THRESHOLD_MS
       ) {
         console.log(
           `⚠️ Tracking callback stale (${Math.round(

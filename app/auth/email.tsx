@@ -318,6 +318,7 @@ import {
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/supabase/supabase";
+import { goNext } from "@/lib/authGate";
 import { FontAwesome5 } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -435,9 +436,7 @@ export default function EmailScreen() {
 
         if (insertError) throw insertError;
 
-        router.replace(
-          role === "guardian" ? "/auth/add-guardian" : "/(tabs)/profile"
-        );
+        await goNext(router);
         return;
       }
 
@@ -450,23 +449,8 @@ export default function EmailScreen() {
         return;
       }
 
-      if (role === "guardian") {
-        const { data: hasUser } = await supabase.rpc("has_guardian_user", {
-          guardian_uuid: user.id,
-        });
-        router.replace(hasUser ? "/" : "/auth/add-guardian");
-        return;
-      }
-
-      // ✅ Fix 7: Consistent route — was "/profile", now "/(tabs)/profile"
-      const isProfileComplete =
-        profile.name &&
-        profile.phone &&
-        profile.dob &&
-        profile.gender &&
-        profile.hometown;
-
-      router.replace(isProfileComplete ? "/" : "/(tabs)/profile");
+      // One decision-maker: profile -> QR/connection -> app (lib/authGate.ts)
+      await goNext(router);
     } catch (error: any) {
       Alert.alert("Error", friendlyError(error.message));
     } finally {

@@ -82,7 +82,7 @@ export default function GetStarted() {
               role === "user" && styles.cardTitleActive,
             ]}
           >
-            I need assistance
+            I am a User
           </Text>
           <Text
             style={[
@@ -90,7 +90,7 @@ export default function GetStarted() {
               role === "user" && styles.cardSubActive,
             ]}
           >
-            I'd like help staying safe and connected
+            I want help staying safe and connected
           </Text>
         </View>
       </Pressable>

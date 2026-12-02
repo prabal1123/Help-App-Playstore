@@ -24,6 +24,8 @@ import {
 } from "@/services/backgroundLocation";
 import { saveExpoPushToken } from "@/services/pushToken";
 import * as IntentLauncher from "expo-intent-launcher";
+import { resolveNextRoute } from "@/lib/authGate";
+import type { Href } from "expo-router";
 
 // ─── Battery optimization exemption ──────────────────────────────────────────
 // Samsung and most Android OEMs will kill foreground services within
@@ -135,10 +137,34 @@ export default function TabLayout() {
       return;
     }
 
-    setRole(data?.role ?? null);
+    const foundRole: string | null = data?.role ?? null;
+
+    // ── Connection gate ──────────────────────────────────────────────────────
+    // Tabs open only when the profile is complete (name + phone) AND there is
+    // an approved Guardian link. Otherwise send the person to the right setup
+    // screen. We set `role` only AFTER passing, so background tracking and push
+    // registration never start for someone who is still being set up.
+    if (foundRole) {
+      try {
+        const next = await resolveNextRoute();
+        if (next !== "/(tabs)") {
+          router.replace(next as Href);
+          fetchingRef.current = false;
+          return; // keep the spinner; this layout unmounts on navigation
+        }
+      } catch (err) {
+        console.error("gate check error:", err);
+        setFetchError("Could not check your account. Please check your connection.");
+        setLoading(false);
+        fetchingRef.current = false;
+        return;
+      }
+    }
+
+    setRole(foundRole);
     setLoading(false);
     fetchingRef.current = false;
-  }, []);
+  }, [router]);
 
   // ─── Auth state listener ────────────────────────────────────────────────────
   useEffect(() => {
@@ -254,7 +280,7 @@ export default function TabLayout() {
 
   // ─── Push token ─────────────────────────────────────────────────────────────
   useEffect(() => {
-    if (role === "guardian" && !pushTokenSavedRef.current) {
+    if (role && !pushTokenSavedRef.current) {
       pushTokenSavedRef.current = true;
       (async () => {
         try {

@@ -150,6 +150,7 @@ import { View, Text, ActivityIndicator } from "react-native";
 import { useRouter } from "expo-router";
 import { supabase } from "@/supabase/supabase";
 import * as WebBrowser from "expo-web-browser";
+import { goNext } from "@/lib/authGate";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -183,9 +184,9 @@ export default function AuthCallback() {
           return;
         }
 
-        // New user — no profile yet
+        // New user — no profile yet (the gate sends them to get-started)
         if (!profile) {
-          router.replace("/(tabs)/profile");
+          await goNext(router);
           return;
         }
 
@@ -197,32 +198,8 @@ export default function AuthCallback() {
           return;
         }
 
-        // Guardian flow
-        if (profile.role === "guardian") {
-          const { data: hasUser, error: rpcError } = await supabase.rpc(
-            "has_guardian_user",
-            { guardian_uuid: userId }
-          );
-
-          if (rpcError) {
-            console.error("RPC error:", rpcError.message);
-            router.replace("/");
-            return;
-          }
-
-          router.replace(hasUser ? "/" : "/auth/add-guardian");
-          return;
-        }
-
-        // User flow
-        const isComplete =
-          profile.name &&
-          profile.phone &&
-          profile.dob &&
-          profile.gender &&
-          profile.hometown;
-
-        router.replace(isComplete ? "/" : "/(tabs)/profile");
+        // Everyone: profile (name + phone) -> QR / connection -> app
+        await goNext(router);
       } catch (error) {
         console.error("handleProfile error:", error);
         // ✅ Fix 5: /auth/get-started, never bare /auth/email

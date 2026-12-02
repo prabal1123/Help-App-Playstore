@@ -16,7 +16,7 @@ export default function ServicesScreen() {
     route: string;
   }) => (
     <Pressable
-      onPress={() => router.push(route)}
+      onPress={() => router.push(route as Href)}
       style={{
         flex: 1,
         backgroundColor: color,

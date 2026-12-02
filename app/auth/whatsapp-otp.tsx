@@ -3,6 +3,7 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { authStyles as styles } from "@/styles/auth";
 import { supabase } from "@/supabase/supabase";
+import { goNext } from "@/lib/authGate";
 
 export default function WhatsAppOtpScreen() {
   const router = useRouter();
@@ -63,11 +64,7 @@ export default function WhatsAppOtpScreen() {
 
         if (insertError) throw insertError;
 
-        if (role === "guardian") {
-          router.replace("/auth/add-guardian");
-        } else {
-          router.replace("/(tabs)/profile");
-        }
+        await goNext(router);
         return;
       }
 
@@ -81,26 +78,8 @@ export default function WhatsAppOtpScreen() {
         return;
       }
 
-      // Guardian
-      if (role === "guardian") {
-        const { data: hasUser, error: rpcError } = await supabase.rpc(
-          "has_guardian_user",
-          { guardian_uuid: user.id }
-        );
-        if (rpcError) throw rpcError;
-        router.replace(hasUser ? "/" : "/auth/add-guardian");
-        return;
-      }
-
-      // User
-      const isProfileComplete =
-        profile.name &&
-        profile.phone &&
-        profile.dob &&
-        profile.gender &&
-        profile.hometown;
-
-      router.replace(isProfileComplete ? "/" : "/profile");
+      // Everyone: profile (name + phone) -> QR / connection -> app (lib/authGate.ts)
+      await goNext(router);
     } catch (error: any) {
       Alert.alert("Error", error.message);
     } finally {

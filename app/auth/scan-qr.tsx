@@ -95,7 +95,7 @@ import {
 import { useState, useEffect } from "react";
 import { useRouter } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { supabase } from "@/supabase/supabase";
+import { connectViaQr, LinkError } from "@/lib/guardianLink";
 import { Ionicons } from "@expo/vector-icons";
 
 export default function ScanQR() {
@@ -116,76 +116,20 @@ export default function ScanQR() {
     setLoading(true);
 
     try {
-      // ✅ Fix: safely parse JSON
-      let parsed: any;
-      try {
-        parsed = JSON.parse(data);
-      } catch {
-        Alert.alert("Invalid QR", "Could not read QR code data.");
-        setScanned(false);
-        setLoading(false);
-        return;
-      }
-
-      // ✅ Fix: validate type field
-      if (parsed.type !== "guardian_link") {
-        Alert.alert("Invalid QR", "This QR code is not a valid guardian link.");
-        setScanned(false);
-        setLoading(false);
-        return;
-      }
-
-      // ✅ Fix: validate guardian_id field
-      if (!parsed.guardian_id || typeof parsed.guardian_id !== "string") {
-        Alert.alert("Invalid QR", "QR code is missing guardian information.");
-        setScanned(false);
-        setLoading(false);
-        return;
-      }
-
-      // ✅ Fix: validate user is authenticated before DB insert
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
-
-      if (authError || !user) {
-        Alert.alert("Not Logged In", "You must be logged in to connect with a guardian.");
-        setScanned(false);
-        setLoading(false);
-        return;
-      }
-
-      // ✅ Fix: check insert result for errors
-      const { error: insertError } = await supabase
-        .from("help_app_guardian_links")
-        .insert({
-          guardian_id: parsed.guardian_id,
-          user_id: user.id,
-          status: "approved",
-        });
-
-      if (insertError) {
-        console.error("Guardian link insert error:", insertError);
-        Alert.alert(
-          "Connection Failed",
-          insertError.message.includes("duplicate")
-            ? "You are already connected to this guardian."
-            : "Could not connect. Please try again."
-        );
-        setScanned(false);
-        setLoading(false);
-        return;
-      }
+      // Validates the QR, then links (or accepts a pending invite). See lib/guardianLink.ts
+      await connectViaQr(data);
 
       // ✅ Success
       Alert.alert("Connected!", "You have been linked to your guardian successfully.", [
         { text: "OK", onPress: () => router.replace("/") },
       ]);
     } catch (e) {
-      // ✅ Fix: log real error, show friendly message
-      console.error("QR scan error:", e);
-      Alert.alert("Error", "Something went wrong. Please try again.");
+      if (e instanceof LinkError) {
+        Alert.alert("Could not connect", e.message);
+      } else {
+        console.error("QR scan error:", e);
+        Alert.alert("Error", "Something went wrong. Please try again.");
+      }
       setScanned(false);
       setLoading(false);
     }

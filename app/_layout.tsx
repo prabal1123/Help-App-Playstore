@@ -45,20 +45,19 @@ export default function RootLayout() {
 
     const inAuthGroup = segments[0] === 'auth'
 
-    // ❌ Not logged in → allow all auth screens
+    // ❌ Not logged in → allow all auth screens, otherwise start at the explainer
     if (!session) {
       if (!inAuthGroup) {
         hasRedirected.current = true
-        router.replace('/auth/get-started') // 🔥 new entry
+        router.replace('/auth/role-intro')
       }
       return
     }
 
-    // ✅ Logged in → block auth screens
-    if (session && inAuthGroup) {
-      hasRedirected.current = true
-      router.replace('/')
-    }
+    // ✅ Logged in: do NOT bounce people out of auth screens here.
+    // Where a signed-in person must be (profile, QR, connection) is decided by
+    // resolveNextRoute() in lib/authGate.ts, enforced by (tabs)/_layout.tsx and
+    // by the login handlers. One decision-maker means no redirect loops.
 
   }, [session, loading])
 
