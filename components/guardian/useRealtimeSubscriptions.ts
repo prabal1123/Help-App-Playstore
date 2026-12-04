@@ -8,6 +8,7 @@ type LatLng = { latitude: number; longitude: number };
 
 interface SubscriptionCallbacks {
   onLocationUpdate: (lat: number, lng: number, recordedAt: string) => void;
+  onStatusUpdate: (outside: boolean, awayFromHome: boolean) => void;
   onAlertTriggered: (
     type: AlarmType,
     title: string,
@@ -84,6 +85,7 @@ export function useRealtimeSubscriptions(
               // Evaluate zone/home alerts
               const nowOutside = isUserOutsideZones(newLat, newLng, zones);
               const nowAwayFromHome = isUserAwayFromHome(newLat, newLng, home);
+              callbacks.onStatusUpdate(nowOutside, nowAwayFromHome);
 
               if (nowAwayFromHome && !callbacks.prevIsAwayFromHome.current) {
                 const title = "🏠 User Left Home";

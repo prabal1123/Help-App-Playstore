@@ -1,6 +1,6 @@
 // ─── Distance & Alert Evaluation Utilities ───────────────────────────────────
 
-export const HOME_RADIUS_METERS = 50;
+export const HOME_RADIUS_METERS = 100;
 
 /**
  * Haversine formula — returns distance in metres between two lat/lng points.

@@ -353,6 +353,7 @@ export default function LiveLocation() {
   const [safeZones, setSafeZones]           = useState<SafeZone[]>([]);
   const [isOutside, setIsOutside]           = useState(false);
   const [isAwayFromHome, setIsAwayFromHome] = useState(false);
+  const [isStale, setIsStale]               = useState(true);
 
   const mapRef     = useRef<MapView>(null);
   const intervalRef = useRef<any>(null);
@@ -404,20 +405,23 @@ export default function LiveLocation() {
     setSafeZones([]);
     setIsOutside(false);
     setIsAwayFromHome(false);
+    setLastUpdated("");
+    setIsStale(true);
 
     const fetchHomeAndZones = async () => {
       try {
         // Home location
         const { data: homeData } = await supabase
-          .from("help_app_home_locations")
-          .select("latitude, longitude")
+          .from("help_app_user_locations")
+          .select("lat, lng")
+          .eq("is_home", true)
           .eq("user_id", selectedUser.user_id)
           .maybeSingle();
 
         if (homeData) {
           setHomeLocation({
-            latitude: Number(homeData.latitude),
-            longitude: Number(homeData.longitude),
+            latitude: Number(homeData.lat),
+            longitude: Number(homeData.lng),
           });
         }
 
@@ -462,7 +466,7 @@ export default function LiveLocation() {
 
     // Away from home check (threshold: 200 m)
     if (homeLocation) {
-      setIsAwayFromHome(getDistanceMeters(location, homeLocation) > 200);
+      setIsAwayFromHome(getDistanceMeters(location, homeLocation) > 100);
     } else {
       setIsAwayFromHome(false);
     }
@@ -482,6 +486,7 @@ export default function LiveLocation() {
           .from("help_app_user_locations")
           .select("*")
           .eq("user_id", selectedUser.user_id)
+          .eq("is_home", false)
           .order("recorded_at", { ascending: false })
           .limit(1)
           .maybeSingle();
@@ -500,6 +505,7 @@ export default function LiveLocation() {
             setLocation(coords);
             // setLastUpdated(new Date(data.recorded_at).toLocaleTimeString());
             setLastUpdated(new Date(data.recorded_at).toLocaleString());
+            setIsStale(Date.now() - new Date(data.recorded_at).getTime() > 15 * 60 * 1000);
             mapRef.current?.animateToRegion(
               { ...coords, latitudeDelta: 0.01, longitudeDelta: 0.01 },
               800
@@ -651,6 +657,7 @@ export default function LiveLocation() {
             isAwayFromHome={isAwayFromHome}
             homeLocation={homeLocation}
             safeZonesCount={safeZones.length}
+            isStale={isStale}
             lastUpdated={lastUpdated || null}
           />
         </View>

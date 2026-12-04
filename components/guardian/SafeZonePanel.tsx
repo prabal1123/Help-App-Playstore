@@ -396,7 +396,7 @@ export function SafeZonePanel({
     return (
       <View style={styles.container}>
         <Text style={styles.sectionTitle}>Edit Safe Zone</Text>
-        <Text style={styles.subtext}>Tap the map to reposition the center</Text>
+        <Text style={styles.subtext}>Tap the map to reposition the center. {editRadius} m radius = {editRadius * 2} m across.</Text>
 
         <Text style={styles.label}>Zone Name</Text>
         <TextInput
@@ -550,7 +550,7 @@ export function SafeZonePanel({
 
           <View style={styles.hintRow}>
             <Text style={styles.hintDot}>●</Text>
-            <Text style={styles.hint}>Tap the map to place zone center</Text>
+            <Text style={styles.hint}>Tap the map to place zone center. {radius} m radius = {radius * 2} m across.</Text>
           </View>
 
           <Pressable

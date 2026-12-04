@@ -445,7 +445,11 @@ export function GuardianMap({
       >
         {/* 👤 User */}
         {userLocation && (
-          <Marker coordinate={userLocation} title={selectedUserName}>
+          <Marker
+            key={isOutside ? "user-out" : "user-in"}
+            coordinate={userLocation}
+            title={selectedUserName}
+          >
             <View style={userDotStyle} />
           </Marker>
         )}
@@ -474,7 +478,7 @@ export function GuardianMap({
                   latitude: Number(z.center_lat),
                   longitude: Number(z.center_lng),
                 }}
-                onPress={() => onEditZone(z)}
+                onPress={mapMode === "none" ? () => onEditZone(z) : undefined}
               >
                 <View
                   style={[

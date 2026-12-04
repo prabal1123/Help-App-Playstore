@@ -15,6 +15,7 @@ interface StatusCardProps {
   homeLocation: Coordinate | null;
   safeZonesCount: number;
   lastUpdated: string | null;
+  isStale?: boolean;
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -26,6 +27,7 @@ export function StatusCard({
   homeLocation,
   safeZonesCount,
   lastUpdated,
+  isStale = false,
 }: StatusCardProps) {
   return (
     <View style={styles.card}>
@@ -38,6 +40,11 @@ export function StatusCard({
           <>
             <Text style={styles.icon}>⚠️</Text>
             <Text style={styles.noSafeZone}>No Safe Zone Set</Text>
+          </>
+        ) : isStale ? (
+          <>
+            <Text style={styles.icon}>🕒</Text>
+            <Text style={styles.noSafeZone}>No Recent Location</Text>
           </>
         ) : isOutside ? (
           <>
@@ -54,7 +61,7 @@ export function StatusCard({
 
       {/* Home Status */}
       <View style={styles.row}>
-        {isAwayFromHome ? (
+        {isStale ? null : isAwayFromHome ? (
           <>
             <Text style={styles.icon}>🏠</Text>
             <Text style={styles.awayText}>Away from Home</Text>

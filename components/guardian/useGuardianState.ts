@@ -479,7 +479,7 @@ import { isUserOutsideZones, isUserAwayFromHome } from "./distanceUtils";
 
 export type MapMode = "none" | "safeZone" | "setHome" | "editSafeZone";
 
-type LinkedUser = { user_id: string; name: string };
+type LinkedUser = { user_id: string; name: string; phone?: string };
 type LatLng = { latitude: number; longitude: number };
 
 export type SafeZone = {
@@ -527,6 +527,7 @@ export function useGuardianState() {
   const prevIsOutside = useRef(false);
   const prevIsAwayFromHome = useRef(false);
   const hasInitialFit = useRef(false);
+  const selectSeq = useRef(0);
 
   // ─── Notification permission ───────────────────────────────────────────────
   useEffect(() => {
@@ -546,6 +547,10 @@ export function useGuardianState() {
   const { subscribeToLocationUpdates, unsubscribeAll } = useRealtimeSubscriptions(
     selectedUser,
     {
+      onStatusUpdate: (outside, awayFromHome) => {
+        setIsOutside(outside);
+        setIsAwayFromHome(awayFromHome);
+      },
       onLocationUpdate: (lat, lng, recordedAt) => {
         setUserLocation({ latitude: lat, longitude: lng });
         setLastUpdated(new Date(recordedAt).toLocaleTimeString());
@@ -567,6 +572,7 @@ export function useGuardianState() {
   // ─── Select user ───────────────────────────────────────────────────────────
   const selectUser = useCallback(
     async (linkedUser: LinkedUser, guardianId?: string) => {
+      const seq = ++selectSeq.current;
       setSelectedUser(linkedUser);
       setDropdownVisible(false);
       setLoadingUser(true);
@@ -595,10 +601,10 @@ export function useGuardianState() {
         const { data: zones } = await supabase
           .from("help_app_safe_zones")
           .select("*")
-          .eq("guardian_id", gId)
           .eq("user_id", linkedUser.user_id)
           .eq("active", true);
 
+        if (seq !== selectSeq.current) return;
         const fetchedZones = zones || [];
         setSafeZones(fetchedZones);
 
@@ -610,6 +616,7 @@ export function useGuardianState() {
           .eq("is_home", true)
           .maybeSingle();
 
+        if (seq !== selectSeq.current) return;
         let fetchedHome: LatLng | null = null;
         if (homeData) {
           fetchedHome = {
@@ -629,6 +636,7 @@ export function useGuardianState() {
           .limit(1)
           .maybeSingle();
 
+        if (seq !== selectSeq.current) return;
         if (latestLocation) {
           const lat = latestLocation.latitude ?? latestLocation.lat ?? null;
           const lng = latestLocation.longitude ?? latestLocation.lng ?? null;
@@ -657,7 +665,7 @@ export function useGuardianState() {
       } catch (err) {
         console.error("selectUser error:", err);
       } finally {
-        setLoadingUser(false);
+        if (seq === selectSeq.current) setLoadingUser(false);
       }
     },
     [alarm, subscribeToLocationUpdates]
@@ -685,13 +693,14 @@ export function useGuardianState() {
         const userIds = links.map((l: any) => l.user_id);
         const { data: profiles } = await supabase
           .from("help_app_profiles")
-          .select("id, name")
+          .select("id, name, phone")
           .in("id", userIds);
 
         if (profiles && !cancelled) {
           const users: LinkedUser[] = profiles.map((p: any) => ({
             user_id: p.id,
             name: p.name || "Unnamed User",
+            phone: p.phone || undefined,
           }));
           setLinkedUsers(users);
           if (users.length > 0) selectUser(users[0], user.id);

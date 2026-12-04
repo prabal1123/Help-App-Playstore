@@ -324,7 +324,8 @@ export const getPushTokenForUser = async (
 export const sendExpoPushNotification = async (
   expoPushToken: string,
   title: string,
-  body: string
+  body: string,
+  data?: Record<string, string>
 ) => {
   try {
     const response = await fetch("https://exp.host/--/api/v2/push/send", {
@@ -338,6 +339,7 @@ export const sendExpoPushNotification = async (
         title,
         body,
         sound: "default",
+        data,
         priority: "high",
         channelId: "default",
       }),
@@ -346,7 +348,7 @@ export const sendExpoPushNotification = async (
     const result = await response.json();
 
     // ✅ Fixed: data is an array
-    const item = result?.data?.[0];
+    const item = Array.isArray(result?.data) ? result.data[0] : result?.data;
     if (item?.status === "error") {
       console.log("❌ Expo push delivery error:", item.message, item.details);
     } else {

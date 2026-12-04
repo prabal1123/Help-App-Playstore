@@ -40,37 +40,14 @@ type LatLng = {
 const ALERT_COOLDOWN_MS = 10000;
 const LIVE_PUSH_THROTTLE_MS = 5000; // don't push to Supabase more than once per 5s
 
-// ─── Accuracy mode definitions ────────────────────────────────────────────────
-type AccuracyMode = "high" | "medium";
-type AccuracyModeConfig = {
-  label: string;
-  icon: string;
-  description: string;
-  accuracy: Location.Accuracy;
-  timeInterval: number;
-  distanceInterval: number;
+// ─── Location watcher settings ────────────────────────────────────────────────
+const WATCHER_OPTIONS = {
+  accuracy: Location.Accuracy.High,
+  timeInterval: 3000,
+  distanceInterval: 5,
 };
 
-const ACCURACY_CONFIG: Record<AccuracyMode, AccuracyModeConfig> = {
-  high: {
-    label: "High",
-    icon: "🎯",
-    description: "GPS · updates every 5m",
-    accuracy: Location.Accuracy.High,
-    timeInterval: 3000,
-    distanceInterval: 5,
-  },
-  medium: {
-    label: "Battery Saver",
-    icon: "🔋",
-    description: "Network · updates every 20m",
-    accuracy: Location.Accuracy.Balanced,
-    timeInterval: 10000,
-    distanceInterval: 20,
-  },
-};
-
-// ─── Haversine distance (metres) ──────────────────────────────────────────────
+// Haversine distance (metres)
 function getDistanceMetres(a: LatLng, b: LatLng): number {
   const R = 6371000;
   const toRad = (d: number) => (d * Math.PI) / 180;
@@ -134,7 +111,6 @@ export default function TakeMeHomeScreen() {
   const [loadError, setLoadError] = useState(false);
   const [navigating, setNavigating] = useState(false);
   const [alertSending, setAlertSending] = useState(false);
-  const [accuracyMode, setAccuracyMode] = useState<AccuracyMode>("high");
   const [distanceToHome, setDistanceToHome] = useState<number | null>(null);
 
   // ─── Cleanup on unmount ─────────────────────────────────────────────────────
@@ -172,21 +148,15 @@ export default function TakeMeHomeScreen() {
 
   // ─── Location watcher ───────────────────────────────────────────────────────
   const startLocationWatcher = useCallback(
-    async (mode: AccuracyMode) => {
+    async () => {
       if (locationWatcherRef.current) {
         locationWatcherRef.current.remove();
         locationWatcherRef.current = null;
       }
 
-      const config = ACCURACY_CONFIG[mode];
-
       try {
         locationWatcherRef.current = await Location.watchPositionAsync(
-          {
-            accuracy: config.accuracy,
-            timeInterval: config.timeInterval,
-            distanceInterval: config.distanceInterval,
-          },
+          WATCHER_OPTIONS,
           async (loc) => {
             if (!isMountedRef.current) return;
 
@@ -211,7 +181,7 @@ export default function TakeMeHomeScreen() {
             }
           }
         );
-        console.log(`📍 Watcher started — mode: ${mode}`);
+        console.log("📍 Watcher started");
       } catch (err) {
         console.error("watchPositionAsync error:", err);
       }
@@ -244,7 +214,7 @@ export default function TakeMeHomeScreen() {
           AppState.currentState === "active" &&
           hasLoadedRef.current
         ) {
-          startLocationWatcher(accuracyMode);
+          startLocationWatcher();
         }
       };
 
@@ -268,18 +238,10 @@ export default function TakeMeHomeScreen() {
         appStateSub.remove();
         stopLocationWatcher();
       };
-    }, [accuracyMode, startLocationWatcher, stopLocationWatcher])
+    }, [startLocationWatcher, stopLocationWatcher])
   );
 
-  // ─── Accuracy toggle handler ────────────────────────────────────────────────
-  const toggleAccuracy = useCallback(async () => {
-    const next: AccuracyMode = accuracyMode === "high" ? "medium" : "high";
-    await Haptics.selectionAsync();
-    setAccuracyMode(next);
-    speak(`Switched to ${ACCURACY_CONFIG[next].label} accuracy mode.`);
-  }, [accuracyMode, speak]);
-
-  // ─── Start navigation ───────────────────────────────────────────────────────
+  // ─── Start navigation ────────────────────────────────────────────────
   const startNavigation = async () => {
     if (!homeLocation || navigating) return;
     await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -382,7 +344,7 @@ export default function TakeMeHomeScreen() {
       // still focused and the app is foregrounded. (The focus/AppState
       // effect above owns starting/stopping it going forward.)
       if (AppState.currentState === "active") {
-        startLocationWatcher(accuracyMode);
+        startLocationWatcher();
       }
     } catch (err) {
       console.error("TakeMeHome loadData error:", err);
@@ -398,7 +360,7 @@ export default function TakeMeHomeScreen() {
     } finally {
       if (isMountedRef.current) setLoading(false);
     }
-  }, [accuracyMode, startLocationWatcher]);
+  }, [startLocationWatcher]);
 
   useEffect(() => {
     loadData();
@@ -480,7 +442,8 @@ export default function TakeMeHomeScreen() {
             await sendExpoPushNotification(
               guardianToken,
               "🚨 Emergency Alert",
-              "Your linked user needs help!"
+              "Your linked user needs help!",
+              { type: "panic", userId: user.id }
             );
           }
         } catch (pushErr) {
@@ -488,8 +451,20 @@ export default function TakeMeHomeScreen() {
         }
       }
 
+      const { data: guardians } = await supabase
+        .from("help_app_profiles")
+        .select("name")
+        .in("id", (links as GuardianLink[]).map((l) => l.guardian_id));
+      const names = (guardians ?? [])
+        .map((g) => g.name)
+        .filter(Boolean)
+        .join(", ");
+
       speak("Emergency alert sent to guardian.");
-      Alert.alert("🚨 Alert Sent", "Your guardian has been notified.");
+      Alert.alert(
+        "🚨 Alert Sent",
+        names ? `Alert sent to ${names}.` : "Your guardian has been notified."
+      );
     } catch (e: any) {
       console.error("alertGuardian error:", e);
       Alert.alert(
@@ -566,8 +541,6 @@ export default function TakeMeHomeScreen() {
     longitudeDelta: 0.05,
   };
 
-  const activeCfg = ACCURACY_CONFIG[accuracyMode];
-
   return (
     <SafeAreaView style={styles.container}>
       {/* ── HEADER ── */}
@@ -629,20 +602,6 @@ export default function TakeMeHomeScreen() {
           <Text style={mapStyles.liveText}>LIVE</Text>
         </View>
 
-        {/* ── Accuracy toggle pill ── */}
-        <Pressable
-          onPress={toggleAccuracy}
-          style={[
-            mapStyles.accuracyPill,
-            accuracyMode === "medium" && mapStyles.accuracyPillMedium,
-          ]}
-        >
-          <Text style={mapStyles.accuracyIcon}>{activeCfg.icon}</Text>
-          <View>
-            <Text style={mapStyles.accuracyLabel}>{activeCfg.label}</Text>
-            <Text style={mapStyles.accuracyDesc}>{activeCfg.description}</Text>
-          </View>
-        </Pressable>
       </View>
 
       {/* ── INFO CARD ── */}
@@ -736,40 +695,6 @@ const mapStyles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 1,
-  },
-  accuracyPill: {
-    position: "absolute",
-    top: 12,
-    right: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "#0f766e",
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  accuracyPillMedium: {
-    backgroundColor: "#92400e",
-  },
-  accuracyIcon: {
-    fontSize: 16,
-  },
-  accuracyLabel: {
-    color: "#fff",
-    fontSize: 12,
-    fontWeight: "700",
-    lineHeight: 16,
-  },
-  accuracyDesc: {
-    color: "rgba(255,255,255,0.75)",
-    fontSize: 10,
-    lineHeight: 14,
   },
 });
 

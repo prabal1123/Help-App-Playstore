@@ -4,10 +4,11 @@ import { HOME_RADIUS_METERS } from "./distanceUtils";
 import { MapMode } from "./useGuardianState";
 
 type LatLng = { latitude: number; longitude: number };
-const hasHome = true;
+
 
 interface Props {
   userName: string;
+  hasHome: boolean;
   mapMode: MapMode;
   pendingHome: LatLng | null;
   savingHome: boolean;
@@ -18,6 +19,7 @@ interface Props {
 
 export function HomeLocationPanel({
   userName,
+  hasHome,
   mapMode,
   pendingHome,
   savingHome,
@@ -41,7 +43,7 @@ export function HomeLocationPanel({
           onPress={onStartSetHome}
         >
 <Text>
-  📍 {hasHome ? "Tap here to update home" : "Tap map to set home"}
+  📍 {hasHome ? "Change home location" : "Set home location"}
 </Text>
         </Pressable>
       ) : (

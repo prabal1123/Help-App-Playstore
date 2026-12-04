@@ -6,6 +6,7 @@ import {
   Text,
   Platform,
   Alert,
+  Linking,
   ActivityIndicator,
   StyleSheet,
 } from "react-native";
@@ -13,6 +14,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import MapView from "react-native-maps";
 import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { useLocalSearchParams } from "expo-router";
 import { guardianStyles as styles } from "@/styles/guardian";
 import {
   useGuardianState,
@@ -80,6 +82,8 @@ export default function GuardianScreen() {
     hideAlert,
   } = useGuardianState();
 
+  const followActive = isFollowing && mapMode === "none";
+
   // ─── Initial map fit ────────────────────────────────────────────────────────
   useEffect(() => {
     if (userLocation && mapRef.current && !hasInitialFit.current) {
@@ -95,7 +99,7 @@ export default function GuardianScreen() {
 
   // ─── Auto-follow ────────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!userLocation || !mapRef.current || !isFollowing) return;
+    if (!userLocation || !mapRef.current || !followActive) return;
     mapRef.current.animateToRegion(
       {
         latitude: userLocation.latitude,
@@ -105,7 +109,7 @@ export default function GuardianScreen() {
       },
       800
     );
-  }, [userLocation, isFollowing]);
+  }, [userLocation, followActive]);
 
   // ─── Go to user ─────────────────────────────────────────────────────────────
   const locateUser = useCallback(() => {
@@ -123,6 +127,35 @@ export default function GuardianScreen() {
   }, [userLocation]);
 
   // ─── Set home at user location ──────────────────────────────────────────────
+  const { userId: pushUserId, at: pushAt } = useLocalSearchParams<{
+    userId?: string;
+    at?: string;
+  }>();
+  const handledPushRef = useRef("");
+
+  useEffect(() => {
+    if (!pushUserId || !pushAt || handledPushRef.current === pushAt) return;
+    const target = linkedUsers.find((u) => u.user_id === pushUserId);
+    if (!target) return;
+    handledPushRef.current = pushAt;
+    selectUser(target);
+  }, [pushUserId, pushAt, linkedUsers]);
+
+  const callUser = () => {
+    const phone = selectedUser?.phone;
+    if (!phone) return;
+    hideAlert();
+    Linking.openURL(`tel:${phone}`).catch(() =>
+      Alert.alert("Could not open the dialer.")
+    );
+  };
+
+  const showUserOnMap = () => {
+    hideAlert();
+    setIsFollowing(true);
+    locateUser();
+  };
+
   const setHomeAtUserLocation = useCallback(() => {
     if (!userLocation) {
       Alert.alert("User location not available yet.");
@@ -142,14 +175,31 @@ export default function GuardianScreen() {
   }, [userLocation, selectedUser, saveHomeLocation]);
 
   // ─── Map press ──────────────────────────────────────────────────────────────
+  const zoomTo = (lat: number, lng: number, r: number) => {
+    const delta = Math.max(0.004, (r * 2 * 2.5) / 111320);
+    mapRef.current?.animateToRegion(
+      { latitude: lat, longitude: lng, latitudeDelta: delta, longitudeDelta: delta },
+      400
+    );
+  };
+
   const handleMapPress = useCallback(
     (e: any) => {
       const { latitude, longitude } = e.nativeEvent.coordinate;
-      if (mapMode === "safeZone") setSelectedCenter({ latitude, longitude });
-      else if (mapMode === "setHome") setPendingHome({ latitude, longitude });
-      else if (mapMode === "editSafeZone") setEditCenter({ latitude, longitude });
+      if (mapMode === "safeZone") {
+        setSelectedCenter({ latitude, longitude });
+        zoomTo(latitude, longitude, radius);
+      }
+      else if (mapMode === "setHome") {
+        setPendingHome({ latitude, longitude });
+        zoomTo(latitude, longitude, 100);
+      }
+      else if (mapMode === "editSafeZone") {
+        setEditCenter({ latitude, longitude });
+        zoomTo(latitude, longitude, editRadius);
+      }
     },
-    [mapMode, setSelectedCenter, setPendingHome, setEditCenter]
+    [mapMode, radius, editRadius, setSelectedCenter, setPendingHome, setEditCenter]
   );
 
   // ─── Safe zone / set home modes ─────────────────────────────────────────────
@@ -192,7 +242,7 @@ export default function GuardianScreen() {
               radius={radius}
               mapMode={mapMode}
               isOutside={isOutside}
-              isFollowing={isFollowing}
+              isFollowing={followActive}
               savingHome={savingHome}
               selectedUserName={selectedUser.name}
               editingZone={editingZone}
@@ -217,7 +267,20 @@ export default function GuardianScreen() {
           <Text style={[styles.title, localStyles.titleText]}>
             Guardian View
           </Text>
-          <AlertModal alertModal={alertModal} onDismiss={hideAlert} />
+          <AlertModal
+            alertModal={alertModal}
+            onDismiss={hideAlert}
+            onCall={
+              alarm.activeAlarm === "panic" && selectedUser?.phone
+                ? callUser
+                : undefined
+            }
+            onShowOnMap={
+              alarm.activeAlarm === "panic" && userLocation
+                ? showUserOnMap
+                : undefined
+            }
+          />
           <AlarmBanner
             activeAlarm={alarm.activeAlarm}
             alarmBgColor={alarm.alarmBgColor}
@@ -261,6 +324,7 @@ export default function GuardianScreen() {
             >
               <HomeLocationPanel
                 userName={selectedUser.name}
+                hasHome={!!homeLocation}
                 mapMode={mapMode}
                 pendingHome={pendingHome}
                 savingHome={savingHome}

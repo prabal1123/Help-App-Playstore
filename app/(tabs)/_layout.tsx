@@ -24,6 +24,7 @@ import {
 } from "@/services/backgroundLocation";
 import { saveExpoPushToken } from "@/services/pushToken";
 import * as IntentLauncher from "expo-intent-launcher";
+import * as Notifications from "expo-notifications";
 import { resolveNextRoute } from "@/lib/authGate";
 import type { Href } from "expo-router";
 
@@ -81,6 +82,8 @@ async function requestBatteryOptimizationExemption(packageName: string) {
 
 // Must match the package field in app.config.js exactly
 const APP_PACKAGE = "com.yugamai.helpapp";
+
+let handledPushId: string | null = null;
 
 export default function TabLayout() {
   const router = useRouter();
@@ -293,6 +296,20 @@ export default function TabLayout() {
   }, [role]);
 
   // ─── Redirect logic ─────────────────────────────────────────────────────────
+  const lastResponse = Notifications.useLastNotificationResponse();
+
+  useEffect(() => {
+    if (role !== "guardian" || !lastResponse) return;
+    const { identifier, content } = lastResponse.notification.request;
+    const userId = content.data?.userId;
+    if (handledPushId === identifier || typeof userId !== "string") return;
+    handledPushId = identifier;
+    router.navigate({
+      pathname: "/(tabs)/guardian",
+      params: { userId, at: identifier },
+    });
+  }, [lastResponse, role, router]);
+
   useEffect(() => {
     const checkRedirect = async () => {
       try {

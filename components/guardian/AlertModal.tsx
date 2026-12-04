@@ -4,9 +4,16 @@ import { Modal, View, Text, Pressable } from "react-native";
 interface Props {
   alertModal: { title: string; body: string } | null;
   onDismiss: () => void;
+  onCall?: () => void;
+  onShowOnMap?: () => void;
 }
 
-export function AlertModal({ alertModal, onDismiss }: Props) {
+export function AlertModal({
+  alertModal,
+  onDismiss,
+  onCall,
+  onShowOnMap,
+}: Props) {
   return (
     <Modal visible={!!alertModal} transparent animationType="fade">
       <View
@@ -47,6 +54,28 @@ export function AlertModal({ alertModal, onDismiss }: Props) {
           >
             {alertModal?.body}
           </Text>
+          {[
+            { label: "📞 Call", color: "#16a34a", onPress: onCall },
+            { label: "🗺️ Show on map", color: "#2563eb", onPress: onShowOnMap },
+          ].map((a) =>
+            a.onPress ? (
+              <Pressable
+                key={a.label}
+                onPress={a.onPress}
+                style={{
+                  backgroundColor: a.color,
+                  borderRadius: 12,
+                  paddingVertical: 14,
+                  alignItems: "center",
+                  marginBottom: 10,
+                }}
+              >
+                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 16 }}>
+                  {a.label}
+                </Text>
+              </Pressable>
+            ) : null
+          )}
           <Pressable
             onPress={onDismiss}
             style={{
