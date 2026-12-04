@@ -287,9 +287,11 @@ export default function TabLayout() {
       pushTokenSavedRef.current = true;
       (async () => {
         try {
-          await saveExpoPushToken();
+          const saved = await saveExpoPushToken();
+          if (!saved) pushTokenSavedRef.current = false;
         } catch (err) {
           console.error("Push token save error:", err);
+          pushTokenSavedRef.current = false;
         }
       })();
     }

@@ -247,11 +247,11 @@ import { supabase } from "@/supabase/supabase";
 const PROJECT_ID = "5576cb62-00c7-40e8-9dc7-8279b9871fbe";
 
 // ─── Shared: get + save token for any logged-in user ─────────────────────────
-export const saveExpoPushToken = async () => {
+export const saveExpoPushToken = async (): Promise<boolean> => {
   try {
     if (!Device.isDevice) {
       console.log("⚠️ Push tokens only work on physical devices");
-      return;
+      return true;
     }
 
     // ── Permission check ──
@@ -263,7 +263,7 @@ export const saveExpoPushToken = async () => {
     }
     if (finalStatus !== "granted") {
       console.log("❌ Push notification permission denied");
-      return;
+      return false;
     }
 
     // ── Get token ──
@@ -280,7 +280,7 @@ export const saveExpoPushToken = async () => {
     } = await supabase.auth.getUser();
     if (userError || !user) {
       console.log("❌ Could not get user for push token save");
-      return;
+      return false;
     }
 
     // ── Upsert token ──
@@ -294,11 +294,13 @@ export const saveExpoPushToken = async () => {
     );
     if (error) {
       console.log("❌ Error saving push token:", error.message);
-    } else {
-      console.log("✅ Push token saved for user:", user.id);
+      return false;
     }
+    console.log("✅ Push token saved for user:", user.id);
+    return true;
   } catch (err) {
     console.log("❌ Error getting push token:", err);
+    return false;
   }
 };
 
