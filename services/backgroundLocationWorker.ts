@@ -693,34 +693,39 @@ async function insertAlert(
   message: string,
 ): Promise<void> {
   try {
-    const { error } = await supabase
-      .from("help_app_alerts")
-      .insert({
-        user_id: userId,
-        alert_type: alertType,
-        message,
-        created_at:
-          new Date().toISOString(),
-      });
+    const { data: links, error: linkError } = await supabase
+      .from("help_app_guardian_links")
+      .select("guardian_id")
+      .eq("user_id", userId)
+      .eq("status", "approved");
 
-    if (error) {
-      logErr(
-        "insertAlert database error",
-        error,
-      );
-
+    if (linkError) {
+      logErr("insertAlert guardian lookup error", linkError);
       return;
     }
 
-    console.log(
-      "✅ Alert inserted:",
-      alertType,
-    );
+    const rows = (links ?? []).map((l: any) => ({
+      user_id: userId,
+      guardian_id: l.guardian_id,
+      alert_type: alertType,
+      message,
+    }));
+
+    if (rows.length === 0) {
+      console.log("ℹ️ insertAlert: no approved guardians, nothing inserted");
+      return;
+    }
+
+    const { error } = await supabase.from("help_app_alerts").insert(rows);
+
+    if (error) {
+      logErr("insertAlert database error", error);
+      return;
+    }
+
+    console.log("✅ Alerts inserted:", alertType, rows.length);
   } catch (error) {
-    logErr(
-      "insertAlert error",
-      error,
-    );
+    logErr("insertAlert error", error);
   }
 }
 
@@ -795,15 +800,15 @@ async function runSafeZoneAlert(
     userBody,
   );
 
-  await notifyGuardian(
-    userId,
-    title,
-    guardianBody,
-  );
-
   await insertAlert(
     userId,
     "zone_exit",
+    guardianBody,
+  );
+
+  await notifyGuardian(
+    userId,
+    title,
     guardianBody,
   );
 
@@ -849,16 +854,16 @@ async function runHomeExitAlert(
     userBody,
   );
 
-  await notifyGuardian(
-    userId,
-    title,
-    guardianBody,
-  );
-
   await insertAlert(
     userId,
     "zone_exit",
     `${guardianBody} (home)`,
+  );
+
+  await notifyGuardian(
+    userId,
+    title,
+    guardianBody,
   );
 
   await markNotificationSent(
