@@ -363,6 +363,7 @@ interface Props {
   onSetZoneName: (name: string) => void;
   editZoneName: string;
   onSetEditZoneName: (name: string) => void;
+  onNameFocus: () => void;
 }
 
 const RADIUS_OPTIONS = [100, 300, 500, 1000];
@@ -389,60 +390,66 @@ export function SafeZonePanel({
   onSetZoneName,
   editZoneName,
   onSetEditZoneName,
+  onNameFocus,
 }: Props) {
 
-  // ─── Edit mode ─────────────────────────────────────────────────────────────
-  if (mapMode === "editSafeZone" && editingZone) {
+  // ─── Positioning mode (add or edit) ────────────────────────────────────────
+  const isEditing = mapMode === "editSafeZone" && !!editingZone;
+
+  if (mapMode === "safeZone" || isEditing) {
+    const activeRadius = isEditing ? editRadius : radius;
+    const setActiveRadius = isEditing ? onSetEditRadius : onSetRadius;
+    const disabled = isEditing ? !editCenter || savingZone : !selectedCenter;
+
     return (
       <View style={styles.container}>
-        <Text style={styles.sectionTitle}>Edit Safe Zone</Text>
-        <Text style={styles.subtext}>Tap the map to reposition the center. {editRadius} m radius = {editRadius * 2} m across.</Text>
+        <Text style={styles.sectionTitle}>{isEditing ? "Edit Safe Zone" : "New Safe Zone"}</Text>
+        <Text style={[styles.subtext, { marginBottom: 12 }]}>
+          {activeRadius} m radius = {activeRadius * 2} m across
+        </Text>
 
-        <Text style={styles.label}>Zone Name</Text>
-        <TextInput
-          style={styles.nameInput}
-          placeholder="e.g. School, Park, Grandma's"
-          placeholderTextColor="#9ca3af"
-          value={editZoneName}
-          onChangeText={onSetEditZoneName}
-          maxLength={40}
-        />
-
-        <Text style={styles.label}>Radius</Text>
         <View style={styles.radiusButtons}>
           {RADIUS_OPTIONS.map((r) => (
             <Pressable
               key={r}
-              onPress={() => onSetEditRadius(r)}
-              style={[styles.radiusBtn, editRadius === r && styles.radiusBtnActive]}
+              onPress={() => setActiveRadius(r)}
+              style={[styles.radiusBtn, activeRadius === r && styles.radiusBtnActive]}
             >
-              <Text style={[styles.radiusBtnText, editRadius === r && styles.radiusBtnTextActive]}>
+              <Text style={[styles.radiusBtnText, activeRadius === r && styles.radiusBtnTextActive]}>
                 {r >= 1000 ? `${r / 1000}km` : `${r}m`}
               </Text>
             </Pressable>
           ))}
         </View>
 
-        {!editCenter && (
-          <View style={styles.hintRow}>
-            <Text style={styles.hintDot}>●</Text>
-            <Text style={styles.hint}>Tap map to reposition zone center</Text>
-          </View>
-        )}
-
         <Pressable
-          style={[styles.confirmBtn, (!editCenter || savingZone) && styles.btnDisabled]}
-          onPress={onSaveEdit}
-          disabled={!editCenter || savingZone}
+          style={[styles.confirmBtn, disabled && styles.btnDisabled]}
+          onPress={isEditing ? onSaveEdit : onConfirmSafeZone}
+          disabled={disabled}
         >
-          {savingZone
-            ? <ActivityIndicator color="#fff" size="small" />
-            : <Text style={styles.btnText}>Save Changes</Text>
-          }
+          {isEditing && savingZone ? (
+            <ActivityIndicator color="#fff" size="small" />
+          ) : (
+            <Text style={styles.btnText}>{isEditing ? "Save Changes" : "Confirm Safe Zone"}</Text>
+          )}
         </Pressable>
-        <Pressable style={styles.cancelBtn} onPress={onCancelEdit}>
+        <Pressable
+          style={[styles.cancelBtn, { marginBottom: 14 }]}
+          onPress={isEditing ? onCancelEdit : onCancel}
+        >
           <Text style={styles.cancelBtnText}>Cancel</Text>
         </Pressable>
+
+        <Text style={styles.label}>Zone Name <Text style={styles.optionalTag}>(optional)</Text></Text>
+        <TextInput
+          style={styles.nameInput}
+          placeholder="e.g. School, Park, Grandma's"
+          placeholderTextColor="#9ca3af"
+          value={isEditing ? editZoneName : zoneName}
+          onChangeText={isEditing ? onSetEditZoneName : onSetZoneName}
+          onFocus={onNameFocus}
+          maxLength={40}
+        />
       </View>
     );
   }
@@ -501,70 +508,9 @@ export function SafeZonePanel({
       <View style={styles.divider} />
 
       {/* Add new zone */}
-      {mapMode !== "safeZone" ? (
-        <>
-          <Text style={styles.label}>Radius for new zone</Text>
-          <View style={styles.radiusButtons}>
-            {RADIUS_OPTIONS.map((r) => (
-              <Pressable
-                key={r}
-                onPress={() => onSetRadius(r)}
-                style={[styles.radiusBtn, radius === r && styles.radiusBtnActive]}
-              >
-                <Text style={[styles.radiusBtnText, radius === r && styles.radiusBtnTextActive]}>
-                  {r >= 1000 ? `${r / 1000}km` : `${r}m`}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          <Pressable style={styles.activateBtn} onPress={onStartSafeZone}>
-            <Text style={styles.btnText}>+ Add Safe Zone</Text>
-          </Pressable>
-        </>
-      ) : (
-        <>
-          <Text style={styles.label}>Zone Name <Text style={styles.optionalTag}>(optional)</Text></Text>
-          <TextInput
-            style={styles.nameInput}
-            placeholder="e.g. School, Park, Grandma's"
-            placeholderTextColor="#9ca3af"
-            value={zoneName}
-            onChangeText={onSetZoneName}
-            maxLength={40}
-          />
-
-          <Text style={styles.label}>Radius</Text>
-          <View style={styles.radiusButtons}>
-            {RADIUS_OPTIONS.map((r) => (
-              <Pressable
-                key={r}
-                onPress={() => onSetRadius(r)}
-                style={[styles.radiusBtn, radius === r && styles.radiusBtnActive]}
-              >
-                <Text style={[styles.radiusBtnText, radius === r && styles.radiusBtnTextActive]}>
-                  {r >= 1000 ? `${r / 1000}km` : `${r}m`}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <View style={styles.hintRow}>
-            <Text style={styles.hintDot}>●</Text>
-            <Text style={styles.hint}>Tap the map to place zone center. {radius} m radius = {radius * 2} m across.</Text>
-          </View>
-
-          <Pressable
-            style={[styles.confirmBtn, !selectedCenter && styles.btnDisabled]}
-            onPress={onConfirmSafeZone}
-            disabled={!selectedCenter}
-          >
-            <Text style={styles.btnText}>Confirm Safe Zone</Text>
-          </Pressable>
-          <Pressable style={styles.cancelBtn} onPress={onCancel}>
-            <Text style={styles.cancelBtnText}>Cancel</Text>
-          </Pressable>
-        </>
-      )}
+      <Pressable style={styles.activateBtn} onPress={onStartSafeZone}>
+        <Text style={styles.btnText}>+ Add Safe Zone</Text>
+      </Pressable>
     </View>
   );
 }

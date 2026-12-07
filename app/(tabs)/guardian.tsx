@@ -11,7 +11,7 @@ import {
   StyleSheet,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import MapView from "react-native-maps";
+import MapView, { Region } from "react-native-maps";
 import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useLocalSearchParams } from "expo-router";
@@ -26,7 +26,7 @@ import {
   SafeZonePanel,
 } from "@/components/guardian";
 
-const SNAP_POINTS = [80, "28%", "52%", "92%"];
+const SNAP_POINTS = [80, "28%", "45%", "92%"];
 const SNAP = { COLLAPSED: 0, PEEK: 1, HALF: 2, FULL: 3 };
 const TOP_OVERLAY_CONTENT_HEIGHT = 138;
 
@@ -175,45 +175,80 @@ export default function GuardianScreen() {
   }, [userLocation, selectedUser, saveHomeLocation]);
 
   // ─── Map press ──────────────────────────────────────────────────────────────
-  const zoomTo = (lat: number, lng: number, r: number) => {
+  type Point = { latitude: number; longitude: number };
+
+  const lastRegionRef = useRef<Region | null>(null);
+  const wasPositioningRef = useRef(false);
+  const activeRadius =
+    mapMode === "safeZone" ? radius : mapMode === "editSafeZone" ? editRadius : 100;
+
+  const zoomTo = (point: Point, r: number) => {
     const delta = Math.max(0.004, (r * 2 * 2.5) / 111320);
     mapRef.current?.animateToRegion(
-      { latitude: lat, longitude: lng, latitudeDelta: delta, longitudeDelta: delta },
+      {
+        latitude: point.latitude,
+        longitude: point.longitude,
+        latitudeDelta: delta,
+        longitudeDelta: delta,
+      },
       400
     );
   };
 
-  const handleMapPress = useCallback(
-    (e: any) => {
-      const { latitude, longitude } = e.nativeEvent.coordinate;
-      if (mapMode === "safeZone") {
-        setSelectedCenter({ latitude, longitude });
-        zoomTo(latitude, longitude, radius);
-      }
-      else if (mapMode === "setHome") {
-        setPendingHome({ latitude, longitude });
-        zoomTo(latitude, longitude, 100);
-      }
-      else if (mapMode === "editSafeZone") {
-        setEditCenter({ latitude, longitude });
-        zoomTo(latitude, longitude, editRadius);
-      }
-    },
-    [mapMode, radius, editRadius, setSelectedCenter, setPendingHome, setEditCenter]
-  );
+  const setPoint = (point: Point) => {
+    if (mapMode === "safeZone") setSelectedCenter(point);
+    else if (mapMode === "setHome") setPendingHome(point);
+    else if (mapMode === "editSafeZone") setEditCenter(point);
+  };
+
+  const handleMapPress = (e: any) => {
+    if (mapMode === "none") return;
+    const { latitude, longitude } = e.nativeEvent.coordinate;
+    setPoint({ latitude, longitude });
+    mapRef.current?.animateCamera({ center: { latitude, longitude } }, { duration: 300 });
+  };
+
+  const handleRegionChange = (region: Region, details?: { isGesture?: boolean }) => {
+    lastRegionRef.current = region;
+    if (mapMode === "none" || details?.isGesture === false) return;
+    setPoint({ latitude: region.latitude, longitude: region.longitude });
+  };
 
   // ─── Safe zone / set home modes ─────────────────────────────────────────────
-  const startSafeZoneMode = useCallback(() => {
-    setMapMode("safeZone");
-    setSelectedCenter(null);
-    bottomSheetRef.current?.snapToIndex(SNAP.PEEK);
-  }, [setMapMode, setSelectedCenter]);
+  const currentCenter = (): Point => {
+    const region = lastRegionRef.current;
+    if (region) return { latitude: region.latitude, longitude: region.longitude };
+    return userLocation ?? homeLocation ?? { latitude: 28.6139, longitude: 77.209 };
+  };
 
-  const startSetHomeMode = useCallback(() => {
+  const startSafeZoneMode = () => {
+    setSelectedCenter(currentCenter());
+    setMapMode("safeZone");
+  };
+
+  const startSetHomeMode = () => {
+    setPendingHome(homeLocation ?? currentCenter());
     setMapMode("setHome");
-    setPendingHome(null);
-    bottomSheetRef.current?.snapToIndex(SNAP.PEEK);
-  }, [setMapMode, setPendingHome]);
+  };
+
+  useEffect(() => {
+    if (mapMode === "none") {
+      if (wasPositioningRef.current) bottomSheetRef.current?.snapToIndex(SNAP.PEEK);
+      wasPositioningRef.current = false;
+      return;
+    }
+    wasPositioningRef.current = true;
+    bottomSheetRef.current?.snapToIndex(SNAP.HALF);
+    const target =
+      mapMode === "safeZone"
+        ? selectedCenter
+        : mapMode === "editSafeZone"
+          ? editCenter
+          : pendingHome;
+    if (!target) return;
+    const timer = setTimeout(() => zoomTo(target, activeRadius), 350);
+    return () => clearTimeout(timer);
+  }, [mapMode, editingZone?.id, activeRadius]);
 
   const initialRegion = {
     latitude: userLocation?.latitude ?? homeLocation?.latitude ?? 28.6139,
@@ -249,6 +284,7 @@ export default function GuardianScreen() {
               editCenter={editCenter}
               editRadius={editRadius}
               onMapPress={handleMapPress}
+              onRegionChangeComplete={handleRegionChange}
               onPanDrag={() => setIsFollowing(false)}
               onToggleFollow={() => setIsFollowing((prev) => !prev)}
               onLocateUser={locateUser}
@@ -322,6 +358,7 @@ export default function GuardianScreen() {
                 { paddingBottom: insets.bottom + 80 },
               ]}
             >
+              {(mapMode === "none" || mapMode === "setHome") && (
               <HomeLocationPanel
                 userName={selectedUser.name}
                 hasHome={!!homeLocation}
@@ -337,6 +374,8 @@ export default function GuardianScreen() {
                   setPendingHome(null);
                 }}
               />
+              )}
+              {mapMode !== "setHome" && (
               <SafeZonePanel
                 mapMode={mapMode}
                 radius={radius}
@@ -362,7 +401,9 @@ export default function GuardianScreen() {
                 onSetZoneName={setZoneName}
                 editZoneName={editZoneName}
                 onSetEditZoneName={setEditZoneName}
+                onNameFocus={() => bottomSheetRef.current?.snapToIndex(SNAP.FULL)}
               />
+              )}
             </BottomSheetScrollView>
           </BottomSheet>
         )}
