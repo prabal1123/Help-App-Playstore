@@ -25,7 +25,7 @@ initLocalLocationLog();
 export const LOCATION_TASK =
   "help-app-background-location";
 
-const PERMISSION_TIMEOUT_MS = 10_000;
+const PERMISSION_TIMEOUT_MS = 60_000;
 
 const STALE_THRESHOLD_MS =
   15 * 60 * 1000;
@@ -425,7 +425,7 @@ async function requestPermissionWithTimeout(
 const TRACKING_OPTIONS: Location.LocationTaskOptions =
   {
     accuracy:
-      Location.Accuracy.Balanced,
+      Location.Accuracy.High,
 
     timeInterval: 10_000,
 
@@ -521,8 +521,7 @@ async function _startLocationUpdates(
   const foregroundGranted =
     await requestPermissionWithTimeout(
       () =>
-        Location
-          .requestForegroundPermissionsAsync(),
+        Location.getForegroundPermissionsAsync().then((p) => p.status === "granted" ? p : Location.requestForegroundPermissionsAsync()),
 
       "Foreground location",
     );
@@ -538,8 +537,7 @@ async function _startLocationUpdates(
   const backgroundGranted =
     await requestPermissionWithTimeout(
       () =>
-        Location
-          .requestBackgroundPermissionsAsync(),
+        Location.getBackgroundPermissionsAsync().then((p) => p.status === "granted" ? p : Location.requestBackgroundPermissionsAsync()),
 
       "Background location",
     );
@@ -582,7 +580,7 @@ async function _startLocationUpdates(
     );
   }
 
-  await refreshRuntimeCaches(
+  void refreshRuntimeCaches(
     userId,
     "_startLocationUpdates",
   );
