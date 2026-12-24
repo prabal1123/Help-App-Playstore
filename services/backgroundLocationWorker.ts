@@ -624,108 +624,127 @@ async function sendLocalNotification(
   }
 }
 
-async function notifyGuardian(
+const ALERT_QUEUE_KEY = "PENDING_ALERTS";
+const ALERT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+interface PendingAlert {
+  id: string;
+  userId: string;
+  title: string;
+  message: string;
+  createdAt: number;
+}
+
+let queueLock: Promise<unknown> = Promise.resolve();
+let flushStartedAt = 0;
+
+async function readQueue(): Promise<PendingAlert[]> {
+  const raw = await AsyncStorage.getItem(ALERT_QUEUE_KEY);
+  return raw ? JSON.parse(raw) : [];
+}
+
+function updateQueue(
+  change: (queue: PendingAlert[]) => PendingAlert[],
+): Promise<void> {
+  const run = queueLock.then(async () => {
+    const queue = await readQueue();
+    await AsyncStorage.setItem(ALERT_QUEUE_KEY, JSON.stringify(change(queue)));
+  });
+  queueLock = run.catch(() => {});
+  return run;
+}
+
+async function queueAlert(
   userId: string,
   title: string,
-  body: string,
+  message: string,
 ): Promise<void> {
-  try {
-    const { data: links, error } = await supabase
-      .from("help_app_guardian_links")
-      .select("guardian_id")
-      .eq("user_id", userId)
-      .eq("status", "approved");
+  const createdAt = Date.now();
+  const id = createdAt + "-" + Math.random().toString(36).slice(2);
+  await updateQueue((queue) => [
+    ...queue,
+    { id, userId, title, message, createdAt },
+  ]);
+}
 
-    if (error) {
-      logErr(
-        "notifyGuardian query error",
-        error,
-      );
+async function deliverAlert(alert: PendingAlert): Promise<boolean> {
+  const { data: links, error: linkError } = await supabase
+    .from("help_app_guardian_links")
+    .select("guardian_id")
+    .eq("user_id", alert.userId)
+    .eq("status", "approved");
 
-      return;
-    }
+  if (linkError) {
+    logErr("alert guardian lookup error", linkError);
+    return false;
+  }
 
-    if (!links?.length) {
-      console.log(
-        "⚠️ No approved guardian found",
-      );
+  if (!links?.length) {
+    console.log("⚠️ No approved guardian found");
+    return true;
+  }
 
-      return;
-    }
+  const delayed = Date.now() - alert.createdAt > 2 * 60 * 1000;
+  const message = delayed
+    ? alert.message + " (delayed, happened at " +
+      new Date(alert.createdAt).toLocaleTimeString() + ")"
+    : alert.message;
 
-    for (const link of links) {
-      const guardianToken =
-        await getPushTokenForUser(
-          link.guardian_id,
-        );
+  const { error } = await supabase.from("help_app_alerts").insert(
+    links.map((link: any) => ({
+      user_id: alert.userId,
+      guardian_id: link.guardian_id,
+      alert_type: "zone_exit",
+      message,
+    })),
+  );
 
-      if (!guardianToken) {
-        console.log(
-          "⚠️ Guardian push token missing:",
-          link.guardian_id,
-        );
+  if (error) {
+    logErr("alert insert error", error);
+    return false;
+  }
 
+  console.log("✅ Alerts inserted:", links.length);
+
+  for (const link of links) {
+    try {
+      const token = await getPushTokenForUser(link.guardian_id);
+
+      if (!token) {
+        console.log("⚠️ Guardian push token missing:", link.guardian_id);
         continue;
       }
 
-      await sendExpoPushNotification(
-        guardianToken,
-        title,
-        body,
-      );
-
-      console.log(
-        "✅ Guardian notified:",
-        link.guardian_id,
-      );
+      await sendExpoPushNotification(token, alert.title, message);
+    } catch (pushError) {
+      logErr("alert push error", pushError);
     }
-  } catch (error) {
-    logErr(
-      "notifyGuardian error",
-      error,
-    );
   }
+
+  return true;
 }
 
-async function insertAlert(
-  userId: string,
-  alertType: string,
-  message: string,
-): Promise<void> {
+async function flushAlertQueue(userId: string): Promise<void> {
+  if (Date.now() - flushStartedAt < 60_000) return;
+  flushStartedAt = Date.now();
+
   try {
-    const { data: links, error: linkError } = await supabase
-      .from("help_app_guardian_links")
-      .select("guardian_id")
-      .eq("user_id", userId)
-      .eq("status", "approved");
+    for (const alert of await readQueue()) {
+      if (alert.userId !== userId) continue;
 
-    if (linkError) {
-      logErr("insertAlert guardian lookup error", linkError);
-      return;
+      const expired = Date.now() - alert.createdAt > ALERT_MAX_AGE_MS;
+
+      if (!expired && !(await deliverAlert(alert))) {
+        console.log("⏳ Alert kept for retry");
+        break;
+      }
+
+      await updateQueue((queue) => queue.filter((a) => a.id !== alert.id));
     }
-
-    const rows = (links ?? []).map((l: any) => ({
-      user_id: userId,
-      guardian_id: l.guardian_id,
-      alert_type: alertType,
-      message,
-    }));
-
-    if (rows.length === 0) {
-      console.log("ℹ️ insertAlert: no approved guardians, nothing inserted");
-      return;
-    }
-
-    const { error } = await supabase.from("help_app_alerts").insert(rows);
-
-    if (error) {
-      logErr("insertAlert database error", error);
-      return;
-    }
-
-    console.log("✅ Alerts inserted:", alertType, rows.length);
   } catch (error) {
-    logErr("insertAlert error", error);
+    logErr("flushAlertQueue error", error);
+  } finally {
+    flushStartedAt = 0;
   }
 }
 
@@ -800,21 +819,9 @@ async function runSafeZoneAlert(
     userBody,
   );
 
-  await insertAlert(
-    userId,
-    "zone_exit",
-    guardianBody,
-  );
-
-  await notifyGuardian(
-    userId,
-    title,
-    guardianBody,
-  );
-
-  await markNotificationSent(
-    "ZONE_ALERT_LAST_SENT",
-  );
+  await queueAlert(userId, title, guardianBody);
+  await markNotificationSent("ZONE_ALERT_LAST_SENT");
+  await flushAlertQueue(userId);
 
   logStage(
     callbackId,
@@ -854,21 +861,9 @@ async function runHomeExitAlert(
     userBody,
   );
 
-  await insertAlert(
-    userId,
-    "zone_exit",
-    `${guardianBody} (home)`,
-  );
-
-  await notifyGuardian(
-    userId,
-    title,
-    guardianBody,
-  );
-
-  await markNotificationSent(
-    "HOME_ALERT_LAST_SENT",
-  );
+  await queueAlert(userId, title, guardianBody + " (home)");
+  await markNotificationSent("HOME_ALERT_LAST_SENT");
+  await flushAlertQueue(userId);
 
   logStage(
     callbackId,
@@ -1533,6 +1528,8 @@ export async function handleBackgroundLocationTask({
       20,
       "ALERT_PROCESSING_START",
     );
+
+    await withTimeout(flushAlertQueue(userId), 10_000, undefined, "alert queue flush");
 
     if (
       safetyTransition ===
