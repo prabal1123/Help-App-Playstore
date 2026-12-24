@@ -90,6 +90,7 @@ export default ({ config }) => ({
         locationAlwaysAndWhenInUsePermission:
           "Allow Help App to access your location even when the app is closed for emergency tracking.",
         isAndroidBackgroundLocationEnabled: true,
+        isIosBackgroundLocationEnabled: true,
         isAndroidForegroundServiceEnabled: true,
       },
     ],

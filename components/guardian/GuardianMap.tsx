@@ -476,6 +476,7 @@ export function GuardianMap({
           {userLocation && (
             <Marker
               key={isOutside ? "user-out" : "user-in"}
+              anchor={{ x: 0.5, y: 0.5 }}
               coordinate={userLocation}
               title={selectedUserName}
             >
@@ -500,8 +501,8 @@ export function GuardianMap({
                   fillColor={isBeingEdited ? "rgba(245,158,11,0.08)" : "rgba(0,150,255,0.15)"}
                 />
                 {!positioning && (
-                  <Marker coordinate={center} onPress={() => onEditZone(z)}>
-                    <View style={styles.zoneCenterDot} />
+                  <Marker coordinate={center} anchor={{ x: 0.5, y: 1 }} onPress={() => onEditZone(z)}>
+                    <Text style={styles.zonePin}>📍</Text>
                   </Marker>
                 )}
               </React.Fragment>
@@ -540,8 +541,8 @@ export function GuardianMap({
         {positioning && (
           <View style={styles.pinOverlay} pointerEvents="none">
             <View style={styles.pin}>
-              <View style={[styles.pinHead, { backgroundColor: previewColor }]} />
-              <View style={[styles.pinStem, { backgroundColor: previewColor }]} />
+              <Text style={styles.pinEmoji}>📍</Text>
+              
             </View>
           </View>
         )}
@@ -612,6 +613,8 @@ const styles = StyleSheet.create({
     borderColor: "#fff",
   },
   pinStem: { width: 3, height: 18 },
+  pinEmoji: { fontSize: 32, lineHeight: 40, height: 40, width: 40, textAlign: "center" },
+  zonePin: { fontSize: 30, lineHeight: 38, height: 38, width: 38, textAlign: "center" },
 
   userDot: {
     width: 18,
