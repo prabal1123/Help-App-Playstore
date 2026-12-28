@@ -1,3 +1,4 @@
+import { signOutAndCleanup } from "@/services/sessionSync";
 // import {
 //   View,
 //   Text,
@@ -441,7 +442,7 @@ export default function EmailScreen() {
       }
 
       if (profile.role !== role) {
-        await supabase.auth.signOut();
+        await signOutAndCleanup();
         Alert.alert(
           "Wrong account type",
           `This email is registered as a ${profile.role}. Please go back and select the correct role.`

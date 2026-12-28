@@ -1,3 +1,4 @@
+import { signOutAndCleanup } from "@/services/sessionSync";
 // import { View, Text, TextInput, Pressable, Alert } from "react-native";
 // import { useRouter, useLocalSearchParams } from "expo-router";
 // import { useState } from "react";
@@ -280,7 +281,7 @@ export default function OtpScreen() {
 
       // ---------- ROLE MISMATCH ----------
       if (profile.role !== role) {
-        await supabase.auth.signOut();
+        await signOutAndCleanup();
         Alert.alert(
           "Wrong Role",
           `This account is registered as "${profile.role}". Please log in with the correct role.`

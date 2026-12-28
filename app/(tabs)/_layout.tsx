@@ -1,3 +1,4 @@
+import { signOutAndCleanup } from "@/services/sessionSync";
 
 import { Tabs, useRouter } from "expo-router";
 import { Ionicons, Feather } from "@expo/vector-icons";
@@ -330,7 +331,7 @@ export default function TabLayout() {
   // ─── Handlers ───────────────────────────────────────────────────────────────
   const handleLogout = async () => {
     try {
-      await supabase.auth.signOut();
+      await signOutAndCleanup();
     } catch (err) {
       console.error("Sign out error:", err);
     } finally {

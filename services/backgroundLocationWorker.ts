@@ -178,6 +178,8 @@ function withTimeout<T>(
   fallback: T,
   label: string,
 ): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
   return Promise.race([
     promise.catch((error) => {
       logErr(
@@ -189,7 +191,7 @@ function withTimeout<T>(
     }),
 
     new Promise<T>((resolve) => {
-      setTimeout(() => {
+      timer = setTimeout(() => {
         console.log(
           `⏱️ Timeout hit for: ${label}`,
         );
@@ -197,7 +199,7 @@ function withTimeout<T>(
         resolve(fallback);
       }, milliseconds);
     }),
-  ]);
+  ]).finally(() => clearTimeout(timer));
 }
 
 async function readStoredNumber(
@@ -748,23 +750,31 @@ async function flushAlertQueue(userId: string): Promise<void> {
   }
 }
 
+const alertClaimedAt: Record<string, number> = {};
+
 async function isCoolingDown(
   key: string,
 ): Promise<boolean> {
+  const now = Date.now();
+
+  // Checked and set with no await in between, so parallel callbacks cannot both pass.
+  if (now - (alertClaimedAt[key] ?? 0) < NOTIFICATION_COOLDOWN_MS) {
+    return true;
+  }
+
+  alertClaimedAt[key] = now;
+
   try {
-    const lastSent =
-      await readStoredNumber(key);
+    const lastSent = await readStoredNumber(key);
 
-    return (
-      Date.now() - lastSent <
-      NOTIFICATION_COOLDOWN_MS
-    );
+    if (now - lastSent < NOTIFICATION_COOLDOWN_MS) {
+      alertClaimedAt[key] = lastSent;
+      return true;
+    }
+
+    return false;
   } catch (error) {
-    logErr(
-      `isCoolingDown error (${key})`,
-      error,
-    );
-
+    logErr(`isCoolingDown error (${key})`, error);
     return false;
   }
 }

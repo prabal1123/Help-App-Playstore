@@ -49,7 +49,7 @@ export default function RootLayout() {
     if (!session) {
       if (!inAuthGroup) {
         hasRedirected.current = true
-        router.replace('/auth/role-intro')
+        router.replace('/auth/how-it-works' as any)
       }
       return
     }

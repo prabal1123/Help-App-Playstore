@@ -1,3 +1,4 @@
+import { signOutAndCleanup } from "@/services/sessionSync";
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
 import { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
@@ -56,7 +57,7 @@ export default function ProfileHome() {
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await signOutAndCleanup();
     router.replace("/auth/email");
   };
 

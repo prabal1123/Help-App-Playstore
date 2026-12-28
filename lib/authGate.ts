@@ -1,3 +1,4 @@
+import { signOutAndCleanup } from "@/services/sessionSync";
 import type { Href, useRouter } from "expo-router";
 import { supabase } from "@/supabase/supabase";
 
@@ -79,7 +80,7 @@ export async function goNext(router: AppRouter): Promise<GateRoute> {
 /** Escape hatch shown on gate screens so nobody is ever stuck. */
 export async function signOutToStart(router: AppRouter) {
   try {
-    await supabase.auth.signOut();
+    await signOutAndCleanup();
   } catch (e) {
     console.error("signOut error:", e);
   }

@@ -360,3 +360,27 @@ export const sendExpoPushNotification = async (
     console.log("❌ sendExpoPushNotification error:", err);
   }
 };
+
+export const removeExpoPushToken = async () => {
+  try {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    console.log("LOGOUT push token cleanup, session:", !!session);
+    if (!session) return;
+
+    const { data, error } = await supabase
+      .from("help_app_push_tokens")
+      .delete()
+      .eq("user_id", session.user.id)
+      .select("user_id");
+
+    if (error) {
+      console.log("❌ Error removing push token:", error.message);
+    } else {
+      console.log("🗑️ Push tokens removed:", data.length);
+    }
+  } catch (err) {
+    console.log("❌ Error removing push token:", err);
+  }
+};

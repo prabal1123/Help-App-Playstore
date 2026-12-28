@@ -1,5 +1,6 @@
 import { stopBackgroundTracking } from "@/services/backgroundLocation";
 import { cacheAccessTokenFromSession } from "@/services/locationSync";
+import { removeExpoPushToken } from "@/services/pushToken";
 import { supabase } from "@/supabase/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -35,3 +36,8 @@ supabase.auth.onAuthStateChange((event, session) => {
     }
   }, 0);
 });
+
+export const signOutAndCleanup = async () => {
+  await removeExpoPushToken();
+  return supabase.auth.signOut();
+};

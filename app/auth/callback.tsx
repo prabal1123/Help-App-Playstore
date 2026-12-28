@@ -1,3 +1,4 @@
+import { signOutAndCleanup } from "@/services/sessionSync";
 // import { useEffect, useRef } from "react";
 // import { View, ActivityIndicator } from "react-native";
 // import { useRouter } from "expo-router";
@@ -193,7 +194,7 @@ export default function AuthCallback() {
         // ✅ Fix 2: Reject unknown roles explicitly
         if (!VALID_ROLES.includes(profile.role as Role)) {
           console.error("Unknown role:", profile.role);
-          await supabase.auth.signOut();
+          await signOutAndCleanup();
           router.replace("/auth/get-started");
           return;
         }

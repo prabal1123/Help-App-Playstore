@@ -1,3 +1,4 @@
+import { signOutAndCleanup } from "@/services/sessionSync";
 import { useEffect, useState, useCallback, useRef } from "react";
 import {
   View,
@@ -565,7 +566,7 @@ export default function ProfileScreen() {
         onPress: async () => {
           try {
             await AsyncStorage.removeItem("terms_accepted");
-            await supabase.auth.signOut();
+            await signOutAndCleanup();
             router.replace("/auth/get-started");
           } catch (err) {
             console.error("Logout error:", err);
