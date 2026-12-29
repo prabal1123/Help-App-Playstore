@@ -298,6 +298,34 @@ export default function TabLayout() {
     }
   }, [role]);
 
+  // ─── Pending Guardian invites (badge on Profile) ──────────────────────────
+  const [inviteCount, setInviteCount] = useState(0);
+
+  useEffect(() => {
+    if (role !== "user") {
+      setInviteCount(0);
+      return;
+    }
+    let active = true;
+    const load = async () => {
+      const id = currentUserIdRef.current;
+      if (!id) return;
+      const { count, error } = await supabase
+        .from("help_app_guardian_links")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", id)
+        .eq("status", "pending")
+        .is("requested_by", null);
+      if (active && !error) setInviteCount(count ?? 0);
+    };
+    load();
+    const timer = setInterval(load, 10000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [role]);
+
   // ─── Redirect logic ─────────────────────────────────────────────────────────
   const lastResponse = Notifications.useLastNotificationResponse();
 
@@ -452,6 +480,7 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: "Profile",
+          tabBarBadge: inviteCount > 0 ? inviteCount : undefined,
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
               name={focused ? "person" : "person-outline"}
