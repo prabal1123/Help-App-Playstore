@@ -391,10 +391,16 @@ export default function GuardianRequests() {
           )
         `)
         .eq("user_id", user.id)
-        .eq("status", "pending");
+        .eq("status", "pending")
+        .is("requested_by", null);
 
       if (fetchError) throw fetchError;
-      setRequests((data as unknown as GuardianRequest[]) || []);
+      setRequests(
+        (data ?? []).map((row: any) => ({
+          ...row,
+          help_app_profiles: ([] as any[]).concat(row.help_app_profiles ?? []),
+        })) as unknown as GuardianRequest[]
+      );
     } catch (e) {
       // ✅ Fix: safe error typing
       const message = e instanceof Error ? e.message : "Something went wrong.";

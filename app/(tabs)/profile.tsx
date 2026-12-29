@@ -1,3 +1,4 @@
+import PendingGuardianRequests from "@/components/PendingGuardianRequests";
 import { signOutAndCleanup } from "@/services/sessionSync";
 import { useEffect, useState, useCallback, useRef } from "react";
 import {
@@ -1131,10 +1132,12 @@ export default function ProfileScreen() {
                 borderColor: COLORS.border,
               }}
             >
-              <Text style={{ fontWeight: "700" }}>🛡 {g.guardian?.name || "No Name"}</Text>
+              <Text style={{ fontWeight: "700" }}>🛡 {g.guardian?.name || g.guardian?.email || "Guardian"}</Text>
               <Text style={{ color: COLORS.textSub }}>{g.guardian?.email || "No Email"}</Text>
             </View>
           ))}
+
+          <PendingGuardianRequests userId={profile.id} onAccepted={() => fetchLinkedGuardians(profile.id)} />
         </View>
       )}
 
