@@ -7,6 +7,7 @@ import * as MediaLibrary from "expo-media-library";
 import { captureRef } from "react-native-view-shot";
 import { supabase } from "@/supabase/supabase";
 import OnboardingButton from "@/components/onboarding/OnboardingButton";
+import { useKeyboardScroll } from "@/hooks/useKeyboardScroll";
 
 const GUARDIAN = "#1D4ED8";
 const GUARDIAN_SOFT = "#EAF1FF";
@@ -20,6 +21,7 @@ const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 /** For a Guardian already in the app: add another person to protect. */
 export default function GuardianInviteScreen() {
   const router = useRouter();
+  const { scrollRef, keyboardHeight, onInputLayout } = useKeyboardScroll();
   const qrRef = useRef<View>(null);
 
   const [email, setEmail] = useState("");
@@ -177,7 +179,8 @@ export default function GuardianInviteScreen() {
   return (
     <SafeAreaView style={s.screen}>
       <ScrollView
-        contentContainerStyle={s.scroll}
+        ref={scrollRef}
+        contentContainerStyle={[s.scroll, keyboardHeight > 0 && { paddingBottom: keyboardHeight + 28 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -221,6 +224,7 @@ export default function GuardianInviteScreen() {
           autoCorrect={false}
           returnKeyType="send"
           onSubmitEditing={sendInvite}
+          onLayout={onInputLayout}
           style={s.input}
         />
         <OnboardingButton

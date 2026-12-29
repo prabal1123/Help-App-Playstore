@@ -9,6 +9,7 @@ import { supabase } from "@/supabase/supabase";
 import { resolveNextRoute, signOutToStart } from "@/lib/authGate";
 import { useLinkWatcher } from "@/lib/guardianLink";
 import OnboardingButton from "@/components/onboarding/OnboardingButton";
+import { useKeyboardScroll } from "@/hooks/useKeyboardScroll";
 
 const GUARDIAN = "#1D4ED8";
 const GUARDIAN_SOFT = "#EAF1FF";
@@ -23,6 +24,7 @@ const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 /** Guardian: show the QR, invite by email, answer requests, wait for a connection. */
 export default function GuardianQr() {
   const router = useRouter();
+  const { scrollRef, keyboardHeight, onInputLayout } = useKeyboardScroll();
   const qrRef = useRef<View>(null);
   const navigatedRef = useRef(false);
 
@@ -240,7 +242,8 @@ export default function GuardianQr() {
   return (
     <SafeAreaView style={s.screen}>
       <ScrollView
-        contentContainerStyle={s.scroll}
+        ref={scrollRef}
+        contentContainerStyle={[s.scroll, keyboardHeight > 0 && { paddingBottom: keyboardHeight + 28 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -273,6 +276,7 @@ export default function GuardianQr() {
           autoCorrect={false}
           returnKeyType="send"
           onSubmitEditing={sendInvite}
+          onLayout={onInputLayout}
           style={s.input}
         />
         <OnboardingButton
