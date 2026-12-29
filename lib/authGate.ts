@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { signOutAndCleanup } from "@/services/sessionSync";
 import type { Href, useRouter } from "expo-router";
 import { supabase } from "@/supabase/supabase";
@@ -24,6 +25,9 @@ export type GateRoute =
   | "/(tabs)";
 
 export type AppRole = "user" | "guardian";
+
+/** Set when a User removes their own last Guardian, so they stay in the app. */
+export const stayWithoutGuardianKey = (userId: string) => `ha_stay_without_guardian:${userId}`;
 
 export async function resolveNextRoute(): Promise<GateRoute> {
   const {
@@ -62,11 +66,15 @@ export async function resolveNextRoute(): Promise<GateRoute> {
   if (linkError) throw linkError;
 
   if ((count ?? 0) === 0) {
+    if (profile.role === "user" && (await AsyncStorage.getItem(stayWithoutGuardianKey(user.id)))) {
+      return "/(tabs)";
+    }
     return profile.role === "guardian"
       ? "/auth/guardian-qr-intro"
       : "/auth/connect-guardian";
   }
 
+  await AsyncStorage.removeItem(stayWithoutGuardianKey(user.id));
   return "/(tabs)";
 }
 

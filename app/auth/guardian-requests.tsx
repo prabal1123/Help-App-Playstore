@@ -1,3 +1,4 @@
+import { connectViaQr } from "@/lib/guardianLink";
 // import {
 //   View,
 //   Text,
@@ -458,71 +459,18 @@ export default function GuardianRequests() {
     setScanning(true);
 
     try {
-      let parsed: any;
-      try {
-        parsed = JSON.parse(data);
-      } catch {
-        Alert.alert("Invalid QR", "Could not read QR code data.");
-        setScanning(false);
-        return;
-      }
-
-      // ✅ Fix: validate QR type
-      if (parsed.type !== "guardian_link") {
-        Alert.alert("Invalid QR", "This is not a valid guardian QR code.");
-        setScanning(false);
-        return;
-      }
-
-      // ✅ Fix: validate guardian_id field
-      if (!parsed.guardian_id || typeof parsed.guardian_id !== "string") {
-        Alert.alert("Invalid QR", "QR code is missing guardian information.");
-        setScanning(false);
-        return;
-      }
-
-      // ✅ Fix: validate user before DB operations
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
-
-      if (authError || !user) {
-        router.replace("/auth/email");
-        return;
-      }
-
-      const { data: existing } = await supabase
-        .from("help_app_guardian_links")
-        .select("id")
-        .eq("guardian_id", parsed.guardian_id)
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-      if (existing) {
-        Alert.alert("Already Connected", "You are already linked to this guardian.");
-        setScanning(false);
-        return;
-      }
-
-      const { error } = await supabase
-        .from("help_app_guardian_links")
-        .insert({
-          guardian_id: parsed.guardian_id,
-          user_id: user.id, // ✅ Fix: user.id guaranteed non-null here
-          status: "approved",
-        });
-
-      if (error) throw error;
-
-      // ✅ Fix: reset scanning before navigating
-      setScanning(false);
-      Alert.alert("Connected!", "You have been linked to your guardian.", [
-        { text: "OK", onPress: () => router.replace("/") },
-      ]);
+      const result = await connectViaQr(data);
+      Alert.alert(
+        result.kind === "already" ? "Already Connected" : "Connected!",
+        result.kind === "already"
+          ? "You are already linked to this guardian."
+          : "You have been linked to your guardian.",
+        [{ text: "OK", onPress: () => router.replace("/") }]
+      );
     } catch (e) {
       const message = e instanceof Error ? e.message : "Invalid QR code.";
-      Alert.alert("Error", message);
+      Alert.alert("Could not connect", message);
+    } finally {
       setScanning(false);
     }
   };

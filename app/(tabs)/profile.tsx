@@ -1,3 +1,4 @@
+import { stayWithoutGuardianKey } from "@/lib/authGate";
 import PendingGuardianRequests from "@/components/PendingGuardianRequests";
 import { signOutAndCleanup } from "@/services/sessionSync";
 import { useEffect, useState, useCallback, useRef } from "react";
@@ -673,6 +674,32 @@ export default function ProfileScreen() {
     ]);
   };
 
+  // ─── User removes a Guardian ──────────────────────────────────────────────
+  const removeGuardian = (userId: string, linkId: string, name: string) => {
+    Alert.alert("Remove Guardian", `Remove ${name}? They will no longer be your Guardian.`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: async () => {
+          const last = linkedGuardians.length === 1;
+          if (last) await AsyncStorage.setItem(stayWithoutGuardianKey(userId), "1");
+          const { data, error } = await supabase
+            .from("help_app_guardian_links")
+            .delete()
+            .eq("id", linkId)
+            .select("id");
+          if (error || !data || data.length === 0) {
+            if (last) await AsyncStorage.removeItem(stayWithoutGuardianKey(userId));
+            Alert.alert("Error", "Could not remove this Guardian.");
+            return;
+          }
+          setLinkedGuardians((prev) => prev.filter((g) => g.id !== linkId));
+        },
+      },
+    ]);
+  };
+
   // ─── Remove user connection ───────────────────────────────────────────────
   const removeUserConnection = async (linkId: string, userName: string) => {
     Alert.alert(
@@ -1116,7 +1143,7 @@ export default function ProfileScreen() {
 
           {linkedGuardians.length === 0 && (
             <Text style={{ color: COLORS.textSub, textAlign: "center", marginBottom: 12 }}>
-              No guardians linked yet.
+              No Guardian connected. Your alerts will not reach anyone.
             </Text>
           )}
 
@@ -1134,6 +1161,13 @@ export default function ProfileScreen() {
             >
               <Text style={{ fontWeight: "700" }}>🛡 {g.guardian?.name || g.guardian?.email || "Guardian"}</Text>
               <Text style={{ color: COLORS.textSub }}>{g.guardian?.email || "No Email"}</Text>
+              <Pressable
+                onPress={() => removeGuardian(profile.id, g.id, g.guardian?.name || g.guardian?.email || "this Guardian")}
+                accessibilityRole="button"
+                style={{ marginTop: 10, alignSelf: "flex-start", paddingVertical: 6 }}
+              >
+                <Text style={{ color: "#DC2626", fontWeight: "700" }}>Remove Guardian</Text>
+              </Pressable>
             </View>
           ))}
 

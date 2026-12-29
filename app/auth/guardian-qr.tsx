@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -8,6 +8,7 @@ import { captureRef } from "react-native-view-shot";
 import { supabase } from "@/supabase/supabase";
 import { resolveNextRoute, signOutToStart } from "@/lib/authGate";
 import { useLinkWatcher } from "@/lib/guardianLink";
+import { useGuardianQr } from "@/hooks/useGuardianQr";
 import OnboardingButton from "@/components/onboarding/OnboardingButton";
 import { useKeyboardScroll } from "@/hooks/useKeyboardScroll";
 
@@ -28,7 +29,6 @@ export default function GuardianQr() {
   const qrRef = useRef<View>(null);
   const navigatedRef = useRef(false);
 
-  const [guardianId, setGuardianId] = useState<string | null>(null);
   const [incoming, setIncoming] = useState<Incoming[]>([]);
   const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
@@ -37,10 +37,7 @@ export default function GuardianQr() {
   const [checking, setChecking] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
-  const qrData = useMemo(
-    () => (guardianId ? JSON.stringify({ type: "guardian_link", guardian_id: guardianId }) : null),
-    [guardianId]
-  );
+  const { qrData, validUntil, qrError } = useGuardianQr();
 
   const refresh = useCallback(async () => {
     if (navigatedRef.current) return;
@@ -56,7 +53,6 @@ export default function GuardianQr() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return;
-      setGuardianId(user.id);
 
       const { data, error } = await supabase
         .from("help_app_guardian_links")
@@ -256,6 +252,8 @@ export default function GuardianQr() {
           <View ref={qrRef} collapsable={false} style={s.qrCapture}>
             {qrData ? <QRCode value={qrData} size={190} /> : <ActivityIndicator size="large" color={GUARDIAN} />}
             <Text style={s.qrLabel}>Guardian QR code</Text>
+            {validUntil ? <Text style={s.qrValid}>Valid until {validUntil}</Text> : null}
+            {qrError ? <Text style={s.qrValid}>Could not load the QR code. Check your internet.</Text> : null}
           </View>
           <OnboardingButton title="Save QR to my gallery" variant="secondary" onPress={saveQr} loading={saving} disabled={!qrData} />
         </View>
@@ -346,6 +344,7 @@ const s = StyleSheet.create({
     alignItems: "stretch",
   },
   qrCapture: { alignItems: "center", backgroundColor: "#FFFFFF", paddingVertical: 12 },
+  qrValid: { marginTop: 4, fontSize: 14, color: MUTED, textAlign: "center" },
   qrLabel: { marginTop: 8, fontSize: 15, fontWeight: "700", color: GUARDIAN },
 
   dividerRow: { flexDirection: "row", alignItems: "center", marginVertical: 16 },

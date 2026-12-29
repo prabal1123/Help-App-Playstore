@@ -23,18 +23,36 @@ async function requireUser() {
   return user;
 }
 
-/** QR content is JSON: { type: "guardian_link", guardian_id }. Returns guardian_id. */
-export function parseGuardianQr(raw: string): string {
+/** New QR: { type, code } (24 hours). Old QR: { type, guardian_id }. */
+export function parseGuardianQr(raw: string): { code: string } | { guardianId: string } {
   let parsed: any;
   try {
     parsed = JSON.parse(raw);
   } catch {
     throw new LinkError("This is not a Guardian QR code.");
   }
-  if (parsed?.type !== "guardian_link" || typeof parsed?.guardian_id !== "string" || !parsed.guardian_id) {
-    throw new LinkError("This is not a Guardian QR code.");
+  if (parsed?.type === "guardian_link") {
+    if (typeof parsed.code === "string" && parsed.code) return { code: parsed.code };
+    if (typeof parsed.guardian_id === "string" && parsed.guardian_id) return { guardianId: parsed.guardian_id };
   }
-  return parsed.guardian_id;
+  throw new LinkError("This is not a Guardian QR code.");
+}
+
+async function redeemCode(code: string): Promise<LinkResult> {
+  const { data, error } = await supabase
+    .rpc("help_app_redeem_qr", { p_code: code })
+    .maybeSingle<{ guardian_name: string | null; already: boolean }>();
+  if (error) {
+    if (error.message.includes("qr_expired")) {
+      throw new LinkError("This QR code has expired. Ask your Guardian for a new one.");
+    }
+    if (error.message.includes("own_qr")) {
+      throw new LinkError("This is your own QR code. Ask your Guardian to show theirs.");
+    }
+    console.error("redeemCode error:", error);
+    throw new LinkError("Could not connect. Please try again.");
+  }
+  return { kind: data?.already ? "already" : "connected", name: data?.guardian_name };
 }
 
 /** Read a QR code out of a picture from the gallery. Returns the raw QR text. */
@@ -56,8 +74,10 @@ export async function readQrFromImage(uri: string): Promise<string> {
 
 /** The person scanned a Guardian's QR: connect straight away (scanning = consent). */
 export async function connectViaQr(raw: string): Promise<LinkResult> {
-  const guardianId = parseGuardianQr(raw);
+  const qr = parseGuardianQr(raw);
   const user = await requireUser();
+  if ("code" in qr) return redeemCode(qr.code);
+  const guardianId = qr.guardianId;
 
   if (guardianId === user.id) {
     throw new LinkError("This is your own QR code. Ask your Guardian to show theirs.");
