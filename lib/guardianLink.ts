@@ -65,10 +65,8 @@ export async function connectViaQr(raw: string): Promise<LinkResult> {
 
   // Best effort only: if privacy rules hide the profile we still allow the link.
   const { data: g } = await supabase
-    .from("help_app_profiles")
-    .select("role, name")
-    .eq("id", guardianId)
-    .maybeSingle();
+    .rpc("help_app_guardian_card", { p_id: guardianId })
+    .maybeSingle<{ role: string | null; name: string }>();
   if (g && g.role !== "guardian") {
     throw new LinkError("This QR code does not belong to a Guardian.");
   }
@@ -120,10 +118,7 @@ export async function requestViaEmail(rawEmail: string): Promise<LinkResult> {
   }
 
   const { data: matches, error: lookupError } = await supabase
-    .from("help_app_profiles")
-    .select("id, role, name")
-    .ilike("email", escapeLike(email))
-    .limit(1);
+    .rpc("help_app_find_by_email", { p_email: escapeLike(email) });
   if (lookupError) throw new LinkError("Could not look up that email. Please try again.");
 
   const guardian = matches?.[0];

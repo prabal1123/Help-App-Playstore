@@ -99,10 +99,7 @@ export default function GuardianInviteScreen() {
 
       const escaped = cleanEmail.replace(/[\\%_]/g, "\\$&");
       const { data: found, error: lookupError } = await supabase
-        .from("help_app_profiles")
-        .select("id, role")
-        .ilike("email", escaped)
-        .limit(1);
+        .rpc("help_app_find_by_email", { p_email: escaped });
       if (lookupError) throw lookupError;
 
       if (!found || found.length === 0) {
