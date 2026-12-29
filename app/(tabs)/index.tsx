@@ -394,7 +394,7 @@ export default function HomeScreen() {
               overflow: "hidden",
             }}
           >
-            {/* Monitoring row */}
+            {!isGuardian && (<>{/* Monitoring row */}
             <View
               style={{
                 flexDirection: "row",
@@ -435,7 +435,7 @@ export default function HomeScreen() {
                 backgroundColor: "rgba(0,0,0,0.06)",
                 marginHorizontal: 18,
               }}
-            />
+            /></>)}
 
             {/* Connection row */}
             <View
