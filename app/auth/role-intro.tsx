@@ -43,18 +43,6 @@ export default function RoleIntro() {
       <StatusBar style="dark" />
       <SafeAreaView style={s.screen}>
         <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-          {router.canGoBack() && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-              hitSlop={12}
-              style={s.back}
-              onPress={() => router.back()}
-            >
-              <Ionicons name="arrow-back" size={26} color={INK} />
-            </Pressable>
-          )}
-
           <Text style={s.title}>Which one{"\n"}are you?</Text>
           <Text style={s.lead}>One family, two kinds of accounts.</Text>
 
@@ -81,7 +69,7 @@ export default function RoleIntro() {
           <Pressable
             accessibilityRole="button"
             style={({ pressed }) => [s.button, s.demo, pressed && s.pressed]}
-            onPress={() => router.push("/auth/how-it-works")}
+            onPress={() => router.replace("/auth/how-it-works?replay=1" as any)}
           >
             <Ionicons name="play-circle-outline" size={22} color={BLUE} />
             <Text style={s.demoText}>See how it works</Text>
@@ -91,7 +79,6 @@ export default function RoleIntro() {
             style={({ pressed }) => [s.button, s.next, pressed && s.pressed]}
             onPress={() => router.push("/auth/get-started")}
           >
-            <Ionicons name="sparkles" size={20} color="#FFFFFF" />
             <Text style={s.nextText}>Continue</Text>
           </Pressable>
         </View>
@@ -107,11 +94,11 @@ const s = StyleSheet.create({
     experimental_backgroundImage: "linear-gradient(120deg, #DFE9FC 0%, #F6F9FD 55%, #E4F4E8 100%)",
   },
   screen: { flex: 1 },
-  scroll: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16 },
-  back: { alignSelf: "flex-start", marginBottom: 20 },
+  scroll: { flexGrow: 1, justifyContent: "center", paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16 },
+  back: { position: "absolute", top: 12, left: 20, zIndex: 1 },
 
-  title: { fontSize: 40, lineHeight: 45, fontWeight: "800", color: INK, letterSpacing: -0.8 },
-  lead: { fontSize: 17, color: MUTED, marginTop: 10, marginBottom: 24 },
+  title: { fontSize: 40, lineHeight: 45, fontWeight: "800", color: INK, letterSpacing: -0.8, textAlign: "center" },
+  lead: { fontSize: 17, color: MUTED, marginTop: 10, marginBottom: 28, textAlign: "center" },
 
   row: { flexDirection: "row", gap: 12 },
   card: {
@@ -120,6 +107,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#FFFFFF",
     padding: 12,
+    alignItems: "center",
   },
   icon: {
     width: 56,
@@ -132,18 +120,18 @@ const s = StyleSheet.create({
     elevation: 3,
   },
   role: { fontSize: 23, fontWeight: "800", color: INK },
-  tagline: { fontSize: 14, lineHeight: 19, color: MUTED, marginTop: 4, marginBottom: 14, minHeight: 38 },
+  tagline: { fontSize: 14, lineHeight: 19, color: MUTED, marginTop: 4, marginBottom: 14, minHeight: 38, textAlign: "center" },
   pill: {
     flexDirection: "row",
     alignItems: "center",
-    alignSelf: "flex-start",
+    alignSelf: "stretch",
+    justifyContent: "center",
     gap: 7,
     backgroundColor: "rgba(255,255,255,0.8)",
     borderRadius: 18,
     paddingVertical: 9,
     paddingHorizontal: 10,
     marginBottom: 9,
-    maxWidth: "100%",
   },
   pillText: { flexShrink: 1, fontSize: 13, lineHeight: 17, color: INK },
 

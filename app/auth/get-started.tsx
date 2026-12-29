@@ -23,7 +23,7 @@ export default function GetStarted() {
 
   return (
     <View style={styles.container}>
-      <BackPressable onPress={() => router.replace("/auth/how-it-works?replay=1" as any)} hitSlop={12} style={{ position: "absolute", top: 56, left: 20, padding: 8 }}><BackText style={{ fontSize: 16, color: "#2B3F77", fontWeight: "600" }}>‹ Back</BackText></BackPressable>
+      <BackPressable onPress={() => router.replace("/auth/role-intro" as any)} hitSlop={12} style={{ position: "absolute", top: 56, left: 20, padding: 8 }}><BackText style={{ fontSize: 16, color: "#2B3F77", fontWeight: "600" }}>‹ Back</BackText></BackPressable>
       {/* Icon */}
       <View style={styles.iconBox}>
         <Text style={{ fontSize: 28 }}>🛡️</Text>
